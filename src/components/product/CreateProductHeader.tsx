@@ -9,7 +9,7 @@ import { createProductRequest } from "./hooks/useProductsRequests";
 import { EMPTY_INITIAL_PRODUCT } from "./interface/product.interface";
 import Button from "../ui/Button";
 import AlertDialog from "../ui/AlertDialog";
-import { normalizeProductForm } from "./utils/normalizeProductForm";
+import { normalizeProductForm } from "./utils/product.utils";
 import { useRouter } from "next/navigation";
 import handleGoBackRoute from "@/utils/handleGoBaackRoute";
 import { useCompaniesContext } from "../company/context/useCompaniesContext";

@@ -7,9 +7,11 @@ import Button from "@/ui/Button";
 import { Pagination } from "@/components/ui/Pagination";
 import DuplicateProductsButton from "@/components/product/DuplicateProductsButton";
 import { useProductsContext } from "@/components/product/context/useProductsContext";
+import { useProductsListQuery } from "@/components/product/hooks/useProductsListQuery";
 
 export default function ListProductsHeader() {
-  const { selectedRows, count } = useProductsContext();
+  const { selectedRows } = useProductsContext();
+  const { count } = useProductsListQuery();
   const searchParams = useSearchParams();
   const returnTo = `/products?${searchParams.toString()}`;
   const addParams = new URLSearchParams({ returnTo });

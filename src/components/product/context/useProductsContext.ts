@@ -2,11 +2,8 @@ import { create } from 'zustand';
 import { CreateProductDto, ProductImageInterface } from '../dtos/create-product.dto';
 import { UpdateProductDto } from '../dtos/update-product.dto';
 import { ProductMediaFile } from "../interface/product.interface";
-import { PaginationInterface } from '@/components/ui/Pagination';
 
 interface ProductsContextState {
-  count: PaginationInterface;
-  setCount: (count: PaginationInterface) => void;
   isLoading: boolean;
   setIsLoading: (isLoading: boolean) => void;
   product: CreateProductDto | null;
@@ -23,17 +20,6 @@ interface ProductsContextState {
 }
 
 export const useProductsContext = create<ProductsContextState>((set, get) => ({
-  count: {
-    page: 1,
-    limit: 0,
-    total: 0,
-    totalPages: 0,
-    hasNextPage: false,
-    hasPreviousPage: false,
-  },
-  setCount: (count: PaginationInterface) => {
-    set(() => ({ count: count }));
-  },
   isLoading: false,
   setIsLoading: (isLoading: boolean) => {
     set(() => ({ isLoading: isLoading }));

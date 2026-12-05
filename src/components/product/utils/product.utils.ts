@@ -1,5 +1,7 @@
 import type { CreateProductDto, ProductColorInterface } from "../dtos/create-product.dto";
 import type { UpdateProductDto } from "../dtos/update-product.dto";
+import { ITEMS_PER_PAGE } from "@/const/constants";
+import type { ListProductsQuery } from "../hooks/useProductsRequests";
 
 export type ProductFormValues = CreateProductDto & {
   color?: ProductColorInterface;
@@ -16,6 +18,52 @@ const cleanOptionalString = (value: unknown): string | undefined => {
   return value.trim();
 };
 
+const getPositiveInteger = (value: string | null): number | undefined => {
+  if (!value || !/^\d+$/.test(value)) return undefined;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const getNonNegativeNumber = (value: string | null): number | undefined => {
+  if (value === null || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+};
+
+const getBoolean = (value: string | null): boolean | undefined => {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
+};
+
+export type ProductFilters = Omit<ListProductsQuery, "tenant_id">;
+
+/**
+ * Extracts product filters from the given search parameters.
+ * @param searchParams The URL search parameters to extract filters from.
+ * @returns An object containing the extracted product filters.
+ */
+export function getProductsQuery(
+  searchParams: Pick<URLSearchParams, "get">,
+): ProductFilters {
+  return {
+    page: getPositiveInteger(searchParams.get("page")) ?? 1,
+    limit: ITEMS_PER_PAGE,
+    q: cleanOptionalString(searchParams.get("q")),
+    id: getPositiveInteger(searchParams.get("id")),
+    topic: cleanOptionalString(searchParams.get("topic")),
+    minPrice: getNonNegativeNumber(searchParams.get("minPrice")),
+    maxPrice: getNonNegativeNumber(searchParams.get("maxPrice")),
+    isActive: getBoolean(searchParams.get("isActive")),
+    stock: getBoolean(searchParams.get("stock")),
+  };
+}
+
+/**
+ * Normalizes the product form values into a CreateProductDto object.
+ * @param form The product form values to normalize.
+ * @returns A CreateProductDto object containing the normalized product data.
+ */
 export function normalizeProductForm(form: ProductFormValues): CreateProductDto {
   const specifications = form.specifications?.filter(
     (spec) => spec.label.trim() !== "" || spec.value.trim() !== "",
@@ -66,6 +114,11 @@ export function normalizeProductForm(form: ProductFormValues): CreateProductDto 
   return payload;
 }
 
+/**
+ * Normalizes the product form values into an UpdateProductDto object.
+ * @param form The product form values to normalize.
+ * @returns An UpdateProductDto object containing the normalized product data.
+ */
 export function normalizeProductUpdate(form: ProductFormValues): UpdateProductDto {
   return normalizeProductForm(form);
 }

@@ -1,7 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
@@ -11,79 +9,29 @@ import {
   RiLineChartLine,
   RiShoppingBag4Line,
 } from "@remixicon/react";
-import { useAuthContext } from "../session/context/useAuthContext";
 import { useProductsContext } from "./context/useProductsContext";
 import { Product } from "./interface/product.interface";
 import DeleteProductButton from "./DeleteProductButton";
-import {
-  ListProductsQuery,
-  ListProductsResponse,
-  listProductsRequest,
-} from "./hooks/useProductsRequests";
 import Loading from "@/ui/Loading";
 import Message from "@/ui/Message";
 import { useRouter } from "next/navigation";
 import { formatCompactNumber, formatCurrency } from "@/utils/handleFormatPrice";
 import DesactiveProductsButton from "./DesactiveProductsButton";
-import { useCompaniesContext } from "@/components/company/context/useCompaniesContext";
-import { ITEMS_PER_PAGE } from "@/const/constants";
-
-const getPositiveInteger = (value: string | null) => {
-  if (!value || !/^\d+$/.test(value)) return undefined;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
-};
-
-const getNonNegativeNumber = (value: string | null) => {
-  if (value === null || value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-};
-
-const getBoolean = (value: string | null) => {
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return undefined;
-};
+import { useProductsListQuery } from "./hooks/useProductsListQuery";
 
 function ListProductsTable() {
-  const { session } = useAuthContext();
-  const {
-    activeCompany,
-    isLoading: isCompaniesLoading,
-    errorMessage: companiesError,
-  } = useCompaniesContext();
-  const searchParams = useSearchParams(); // pasar estos parámetros a useQuery de manera reactiva.
+  const searchParams = useSearchParams();
   const router = useRouter();
 
-  const page = parseInt(searchParams.get("page") || "1", 10); // Parámetro 'page' es para la paginación
-  const query: ListProductsQuery = {
-    page,
-    limit: ITEMS_PER_PAGE,
-    q: searchParams.get("q") || undefined,
-    id: getPositiveInteger(searchParams.get("id")),
-    topic: searchParams.get("topic") || undefined,
-    minPrice: getNonNegativeNumber(searchParams.get("minPrice")),
-    maxPrice: getNonNegativeNumber(searchParams.get("maxPrice")),
-    isActive: getBoolean(searchParams.get("isActive")),
-    stock: getBoolean(searchParams.get("stock")),
-    tenant_id: activeCompany?.id ?? 0,
-  };
-
-  const { setCount, setSelectedRows, selectedRows } = useProductsContext();
-  const { data, isLoading, isError, error } = useQuery<ListProductsResponse>({
-    queryKey: ["products", query, activeCompany?.id], // useQuery depende de los parámetros de búsqueda y paginación
-    queryFn: () => listProductsRequest(query),
-    enabled: Boolean(session && activeCompany),
-    select: ({ count, data: products }) => ({
-      count,
-      data: products
-        ? products.sort((a: Product, b: Product) =>
-            a.name.localeCompare(b.name),
-          )
-        : [],
-    }),
-  });
+  const {
+    listQuery,
+    isCompaniesLoading,
+    companiesError,
+    activeCompany,
+    isAuthenticated,
+  } = useProductsListQuery();
+  const { data, isLoading, isError, error } = listQuery;
+  const { setSelectedRows, selectedRows } = useProductsContext();
 
   const visibleProductIds = data?.data.map((product) => product.id) ?? [];
   const returnTo = `/products?${searchParams.toString()}`;
@@ -97,16 +45,10 @@ function ListProductsTable() {
     setSelectedRows(idsToToggle);
   };
 
-  useEffect(() => {
-    if (data) {
-      setCount(data.count); // Actualizamos la metadata de paginación en Zustand
-    }
-  }, [data, setCount]); // Este useEffect se ejecuta cuando `data` cambia
-
-  if (isLoading || (session && !activeCompany && isCompaniesLoading)) {
+  if (isLoading || (isAuthenticated && !activeCompany && isCompaniesLoading)) {
     return <Loading message="items..." />;
   }
-  if (session && !activeCompany) {
+  if (isAuthenticated && !activeCompany) {
     return (
       <Message
         message={companiesError || "No hay compañías disponibles para mostrar productos."}
@@ -148,7 +90,7 @@ function ListProductsTable() {
         </tr>
       </thead>
       <tbody className="table_body">
-        {(!session || !data?.data.length || data.count.total === 0) && (
+        {(!isAuthenticated || !data?.data.length || data.count.total === 0) && (
           <tr>
             <td
               colSpan={6}
@@ -158,7 +100,7 @@ function ListProductsTable() {
             </td>
           </tr>
         )}
-        {session &&
+        {isAuthenticated &&
           data?.count.total !== 0 &&
           data?.data.map((product: Product, index: number) => (
             // Si la fila está seleccionada, se le aplica un fondo de color claro

@@ -9,7 +9,7 @@ import { Product } from "./interface/product.interface";
 import { getProductRequest, updateProductRequest } from "./hooks/useProductsRequests";
 import { UpdateProductDto } from "./dtos/update-product.dto";
 import AlertDialog from "../ui/AlertDialog";
-import { normalizeProductUpdate } from "./utils/normalizeProductForm";
+import { normalizeProductUpdate } from "./utils/product.utils";
 import { useRouter } from "next/navigation";
 import handleGoBackRoute from "@/utils/handleGoBaackRoute";
 import { useCompaniesContext } from "../company/context/useCompaniesContext";
