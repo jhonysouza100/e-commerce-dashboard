@@ -26,6 +26,7 @@ import { useRouter } from "next/navigation";
 import { formatCompactNumber, formatCurrency } from "@/utils/handleFormatPrice";
 import DesactiveProductsButton from "./DesactiveProductsButton";
 import { useCompaniesContext } from "@/components/company/context/useCompaniesContext";
+import { ITEMS_PER_PAGE } from "@/const/constants";
 
 const getPositiveInteger = (value: string | null) => {
   if (!value || !/^\d+$/.test(value)) return undefined;
@@ -47,13 +48,18 @@ const getBoolean = (value: string | null) => {
 
 function ListProductsTable() {
   const { session } = useAuthContext();
-  const { activeCompany } = useCompaniesContext();
+  const {
+    activeCompany,
+    isLoading: isCompaniesLoading,
+    errorMessage: companiesError,
+  } = useCompaniesContext();
   const searchParams = useSearchParams(); // pasar estos parámetros a useQuery de manera reactiva.
   const router = useRouter();
 
   const page = parseInt(searchParams.get("page") || "1", 10); // Parámetro 'page' es para la paginación
   const query: ListProductsQuery = {
     page,
+    limit: ITEMS_PER_PAGE,
     q: searchParams.get("q") || undefined,
     id: getPositiveInteger(searchParams.get("id")),
     topic: searchParams.get("topic") || undefined,
@@ -61,28 +67,14 @@ function ListProductsTable() {
     maxPrice: getNonNegativeNumber(searchParams.get("maxPrice")),
     isActive: getBoolean(searchParams.get("isActive")),
     stock: getBoolean(searchParams.get("stock")),
-    tenant_id: activeCompany?.id,
+    tenant_id: activeCompany?.id ?? 0,
   };
 
   const { setCount, setSelectedRows, selectedRows } = useProductsContext();
   const { data, isLoading, isError, error } = useQuery<ListProductsResponse>({
     queryKey: ["products", query, activeCompany?.id], // useQuery depende de los parámetros de búsqueda y paginación
-    queryFn: () => {
-      if (session) {
-        return listProductsRequest(query);
-      }
-      return Promise.resolve({
-        data: [],
-        count: {
-          page: 1,
-          limit: 0,
-          total: 0,
-          totalPages: 0,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
-      });
-    },
+    queryFn: () => listProductsRequest(query),
+    enabled: Boolean(session && activeCompany),
     select: ({ count, data: products }) => ({
       count,
       data: products
@@ -111,7 +103,17 @@ function ListProductsTable() {
     }
   }, [data, setCount]); // Este useEffect se ejecuta cuando `data` cambia
 
-  if (isLoading) return <Loading message="items..." />;
+  if (isLoading || (session && !activeCompany && isCompaniesLoading)) {
+    return <Loading message="items..." />;
+  }
+  if (session && !activeCompany) {
+    return (
+      <Message
+        message={companiesError || "No hay compañías disponibles para mostrar productos."}
+        variant="neutral"
+      />
+    );
+  }
   if (isError) return <Message message={error.message} variant="danger" />;
   if (data?.count.total === 0) return <Message message="No se encontraron items." variant="neutral" />;
 

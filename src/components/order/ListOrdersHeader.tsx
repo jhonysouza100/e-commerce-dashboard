@@ -4,7 +4,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import OrdersFilterButton from "./OrdersFilterButton";
 import { useOrdersListQuery } from "./hooks/useOrdersListQuery";
 
-export default function OrdersHeader() {
+export default function ListOrdersHeader() {
   const { count } = useOrdersListQuery();
 
   return (

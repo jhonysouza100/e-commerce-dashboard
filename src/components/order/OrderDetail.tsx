@@ -2,27 +2,36 @@
 
 import { useState, type ChangeEvent, type FormEvent, type HTMLInputTypeAttribute } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { RiExternalLinkLine } from "@remixicon/react";
-import AlertDialog from "@/components/ui/AlertDialog";
+import Image from "next/image";
+import {
+  RiExternalLinkLine,
+  RiMailLine,
+  RiMapPin2Line,
+  RiPhoneLine,
+  RiUser3Line,
+} from "@remixicon/react";
 import Button from "@/ui/Button";
 import { formatCurrency, formatDate } from "@/utils/handleFormatPrice";
 import {
-  ORDER_STATUSES,
   type Order,
-  type OrderStatus,
-  type UpdateShipmentDto,
+  type OrderShipmentStatus,
 } from "@/components/order/interface/order.interface";
 import {
   updateOrderPaymentRequest,
   updateOrderShipmentRequest,
-  updateOrderStatusRequest,
 } from "@/components/order/hooks/useOrdersRequests";
 import {
   amount,
-  deliveryStatusLabels,
+  getOrderFinancials,
+  getOrderPaymentStatus,
+  getOrderShipmentHistory,
+  getOrderShipmentStatus,
+  getOrderUnits,
+  paymentStatusLabels,
+  shipmentStatusLabels,
   statusClass,
-  statusLabels,
-} from "./constants/order.constants";
+} from "./utils/order.utils";
+import { type UpdateShipmentDto } from "@/components/order/dto/update-order.dto";
 
 type OrderDetailProps = {
   order: Order;
@@ -73,6 +82,144 @@ const EDITABLE_SHIPMENT_FIELDS: ShipmentFieldName[] = [
   "deliveredType",
   ...SHIPMENT_FIELDS.map(({ name }) => name),
 ];
+function getCustomerName(order: Order): string {
+  return (
+    order.customer?.name ||
+    order.shipment?.fullName ||
+    (order.customer?.id
+      ? `Cliente #${order.customer.id}`
+      : order.customer_id
+        ? `Cliente #${order.customer_id}`
+        : "Cliente sin datos")
+  );
+}
+
+function getCustomerInitials(name: string): string {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]);
+  return initials.join("").toLocaleUpperCase() || "CL";
+}
+
+function getShippingAddress(order: Order): string {
+  const shipment = order.shipment;
+  const address = order.customer?.address;
+  const street = [
+    shipment?.streetName ?? address?.streetName,
+    shipment?.streetNumber ?? address?.streetNumber,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return [
+    street,
+    address?.neighborhood,
+    shipment?.city ?? address?.city,
+    shipment?.provinceName ?? address?.province,
+    shipment?.postalCodeDestination ?? address?.postalCode,
+    address?.country,
+  ]
+    .filter(Boolean)
+    .join(", ") || "Sin datos de dirección";
+}
+
+function ShipmentTimeline({
+  deliveryStatus,
+  trackingUrl,
+  orderCreatedAt,
+  orderUpdatedAt,
+}: {
+  deliveryStatus?: OrderShipmentStatus[];
+  trackingUrl?: string;
+  orderCreatedAt: string;
+  orderUpdatedAt: string;
+}) {
+  const history = deliveryStatus ?? [];
+  const currentStatus = history.at(-1);
+
+  return (
+    <section className={`${cardClassName} grid gap-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Seguimiento del envío</h2>
+          <p className="mt-1 text-sm text-foreground-muted">
+            Estado actual e historial de cambios reportados por el transporte.
+          </p>
+        </div>
+        {trackingUrl && (
+          <a
+            href={trackingUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Abrir seguimiento
+            <RiExternalLinkLine size={15} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+
+      {currentStatus && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-secondary p-3">
+          <span className="text-sm font-medium text-foreground">Estado actual</span>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass(currentStatus.status)}`}
+          >
+            {shipmentStatusLabels[currentStatus.status] ?? currentStatus.status}
+          </span>
+        </div>
+      )}
+
+      {history.length ? (
+        <ol aria-label="Historial de seguimiento del envío" className="grid gap-0">
+          {history.map((entry, index) => (
+            <li
+              key={`${entry.date}-${entry.status}-${index}`}
+              className="flex gap-3"
+            >
+              <span className="relative flex w-4 shrink-0 justify-center">
+                <span
+                  className={`z-10 mt-1.5 h-3 w-3 rounded-full ${
+                    index === history.length - 1 ? "bg-primary" : "bg-foreground-muted/50"
+                  }`}
+                />
+                {index < history.length - 1 && (
+                  <span className="absolute top-4 bottom-0 w-px bg-border" />
+                )}
+              </span>
+              <div className="flex min-w-0 flex-1 items-start justify-between gap-3 pb-4">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {shipmentStatusLabels[entry.status] ?? entry.status}
+                  </p>
+                  <p className="text-xs text-foreground-muted">
+                    {index === history.length - 1 ? "Último cambio" : "Cambio registrado"}
+                  </p>
+                </div>
+                <time
+                  dateTime={entry.date}
+                  className="shrink-0 text-xs text-foreground-muted"
+                >
+                  {formatDate(entry.date)}
+                </time>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="rounded-xl bg-surface-secondary p-3 text-sm text-foreground-muted">
+          Todavía no hay cambios de estado registrados para este envío.
+        </p>
+      )}
+
+      <div className="grid gap-2 border-t border-border pt-3 text-xs text-foreground-muted sm:grid-cols-2">
+        <p>Orden creada: {formatDate(orderCreatedAt)}</p>
+        <p>Última actualización de la orden: {formatDate(orderUpdatedAt)}</p>
+      </div>
+    </section>
+  );
+}
 
 function ShipmentField({
   label,
@@ -116,7 +263,6 @@ function SummaryItem({
 
 export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<OrderStatus>(order.status);
   const [paymentMethod, setPaymentMethod] = useState(order.payment?.method || "");
   const [shipment, setShipment] = useState<UpdateShipmentDto>({
     deliveredType: order.shipment?.deliveredType ?? "D",
@@ -125,21 +271,13 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
   const [shipmentError, setShipmentError] = useState("");
 
   const invalidate = async (updatedOrder: Order) => {
-    queryClient.setQueryData(["order", order.id], updatedOrder);
+    queryClient.setQueryData(["order", order.id, order.tenant_id], updatedOrder);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["orders"] }),
       queryClient.invalidateQueries({ queryKey: ["order", order.id] }),
     ]);
   };
 
-  const statusMutation = useMutation({
-    mutationFn: (nextStatus: OrderStatus) =>
-      updateOrderStatusRequest(order.id, nextStatus),
-    onSuccess: (updatedOrder) => {
-      setStatus(updatedOrder.status);
-      return invalidate(updatedOrder);
-    },
-  });
   const shipmentMutation = useMutation({
     mutationFn: (payload: UpdateShipmentDto) =>
       updateOrderShipmentRequest(order.id, payload),
@@ -195,10 +333,16 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
     if (Object.keys(payload).length > 0) shipmentMutation.mutate(payload);
   };
 
-  const totalUnits =
-    order.items?.reduce((total, item) => total + item.quantity, 0) ?? 0;
-  const shipmentCost = amount(order.shipment?.shipment_cost);
-  const shipmentStatus = order.shipment?.deliveryStatus;
+  const totalUnits = getOrderUnits(order);
+  const itemCount = order.items?.length ?? 0;
+  const totals = getOrderFinancials(order);
+  const shipmentCost = totals.shipmentCost;
+  const customerName = getCustomerName(order);
+  const customerEmail = order.customer?.email || order.shipment?.email;
+  const customerPhone = order.customer?.phone || order.shipment?.phone;
+  const customerIdentity = order.customer?.identity || order.shipment?.dni;
+  const currentPaymentStatus = getOrderPaymentStatus(order);
+  const currentShipmentStatus = getOrderShipmentStatus(order);
 
   return (
     <div className="grid gap-5">
@@ -213,83 +357,159 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
               Creada el {formatDate(order.createdAt)}
             </p>
           </div>
-          <span
-            className={`inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${statusClass(order.status)}`}
-          >
-            {statusLabels[order.status]}
-          </span>
+          <div className="grid justify-items-end gap-1">
+            <span
+              className={`inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${statusClass(currentPaymentStatus)}`}
+            >
+              Pago: {currentPaymentStatus
+                ? paymentStatusLabels[currentPaymentStatus]
+                : "Sin estado"}
+            </span>
+            <span
+              className={`inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${statusClass(currentShipmentStatus)}`}
+            >
+              Envío: {currentShipmentStatus
+                ? shipmentStatusLabels[currentShipmentStatus]
+                : order.shipment
+                  ? "Pendiente"
+                  : "Sin envío"}
+            </span>
+          </div>
         </div>
 
         <dl className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <SummaryItem
-            label="Total registrado"
-            value={formatCurrency(amount(order.total))}
+            label="Productos distintos"
+            value={String(itemCount)}
           />
           <SummaryItem
             label="Unidades"
             value={`${totalUnits} ${totalUnits === 1 ? "unidad" : "unidades"}`}
           />
           <SummaryItem
-            label="Estado del pago"
-            value={
-              order.payment?.status_detail ||
-              order.payment?.status ||
-              "Pendiente de confirmación"
-            }
+            label="Descuentos"
+            value={`−${formatCurrency(totals.totalDiscount)}`}
           />
           <SummaryItem
-            label="Última actualización"
-            value={formatDate(order.updatedAt)}
+            label="Total final con envío"
+            value={formatCurrency(totals.grandTotal)}
           />
         </dl>
       </section>
 
-      {canEdit && (
-        <section className={`${cardClassName} grid gap-3`}>
-          <div>
-            <h2 className="font-semibold text-foreground">Estado de la orden</h2>
-            <p className="mt-1 text-sm text-foreground-muted">
-              El estado manual no modifica el inventario ni el estado del pago.
-            </p>
+      <section className={`${cardClassName} grid gap-4`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-surface-secondary text-lg font-bold text-foreground"
+          >
+            {order.customer?.picture ? (
+              <Image
+                src={order.customer.picture}
+                alt={`Foto de ${customerName}`}
+                width={56}
+                height={56}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span aria-hidden="true">{getCustomerInitials(customerName)}</span>
+            )}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="grid w-full max-w-sm gap-1.5 text-sm">
-              <span className="font-medium text-foreground">Nuevo estado</span>
-              <select
-                value={status}
-                onChange={(event) => setStatus(event.target.value as OrderStatus)}
-                className={fieldClassName}
-              >
-                {ORDER_STATUSES.map((option) => (
-                  <option key={option} value={option}>
-                    {statusLabels[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <AlertDialog
-              title="Confirmar cambio de estado"
-              message={`La orden #${order.id} cambiará a ${statusLabels[status]}.`}
-              confirmButtonProps={{
-                children: statusMutation.isPending ? "Actualizando..." : "Confirmar",
-                disabled: statusMutation.isPending,
-                variant: "primary",
-              }}
-            >
-              <Button
-                type="button"
-                onClick={() => statusMutation.mutate(status)}
-                disabled={statusMutation.isPending || status === order.status}
-              >
-                {statusMutation.isPending ? "Guardando..." : "Actualizar estado"}
-              </Button>
-            </AlertDialog>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-foreground">Datos del cliente</h2>
+            <p className="truncate text-sm text-foreground-muted">{customerName}</p>
           </div>
-          {statusMutation.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {statusMutation.error.message}
-            </p>
+          <div className="text-sm text-foreground-muted">
+            ID de cliente: #{order.customer?.id ?? order.customer_id ?? "—"}
+          </div>
+        </div>
+
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+            <dt className="flex items-center gap-1.5 text-xs text-foreground-muted">
+              <RiMailLine size={14} aria-hidden="true" /> Correo electrónico
+            </dt>
+            <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+              {customerEmail ? (
+                <a className="hover:underline" href={`mailto:${customerEmail}`}>
+                  {customerEmail}
+                </a>
+              ) : "Sin informar"}
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+            <dt className="flex items-center gap-1.5 text-xs text-foreground-muted">
+              <RiPhoneLine size={14} aria-hidden="true" /> Teléfono
+            </dt>
+            <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+              {customerPhone ? (
+                <a className="hover:underline" href={`tel:${customerPhone}`}>
+                  {customerPhone}
+                </a>
+              ) : "Sin informar"}
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+            <dt className="flex items-center gap-1.5 text-xs text-foreground-muted">
+              <RiUser3Line size={14} aria-hidden="true" /> DNI
+            </dt>
+            <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+              {customerIdentity || "Sin informar"}
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-xl bg-surface-secondary p-3 sm:col-span-2 xl:col-span-1">
+            <dt className="flex items-center gap-1.5 text-xs text-foreground-muted">
+              <RiMapPin2Line size={14} aria-hidden="true" /> Dirección de entrega
+            </dt>
+            <dd className="mt-1 text-sm font-semibold text-foreground">
+              {getShippingAddress(order)}
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+            <dt className="text-xs text-foreground-muted">Tipo de entrega</dt>
+            <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+              {order.shipment?.deliveredType === "S" ? "Retiro en sucursal" : order.shipment ? "A domicilio" : "Sin envío"}
+            </dd>
+          </div>
+          {order.customer?.age != null && (
+            <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+              <dt className="text-xs text-foreground-muted">Edad</dt>
+              <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+                {order.customer.age}
+              </dd>
+            </div>
           )}
+          {order.customer?.nationality && (
+            <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+              <dt className="text-xs text-foreground-muted">Nacionalidad</dt>
+              <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+                {order.customer.nationality}
+              </dd>
+            </div>
+          )}
+          {order.shipment?.pickupLocation && (
+            <div className="min-w-0 rounded-xl bg-surface-secondary p-3">
+              <dt className="text-xs text-foreground-muted">Sucursal</dt>
+              <dd className="mt-1 truncate text-sm font-semibold text-foreground">
+                {order.shipment.pickupLocation}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      {order.shipment ? (
+        <ShipmentTimeline
+          deliveryStatus={getOrderShipmentHistory(order)}
+          trackingUrl={order.shipment.shipment_url}
+          orderCreatedAt={order.createdAt}
+          orderUpdatedAt={order.updatedAt}
+        />
+      ) : (
+        <section className={`${cardClassName} grid gap-2`}>
+          <h2 className="font-semibold text-foreground">Seguimiento del envío</h2>
+          <p className="text-sm text-foreground-muted">
+            Esta orden no tiene datos de envío ni etapas de seguimiento.
+          </p>
         </section>
       )}
 
@@ -312,35 +532,44 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
                 <th scope="col" className="px-3 py-3 font-semibold sm:px-4">Producto</th>
                 <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Cantidad</th>
                 <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Precio unitario</th>
-                <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Descuento</th>
+                <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Descuento total</th>
                 <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Subtotal</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {order.items?.map((item) => (
-                <tr key={`${item.item_id}-${item.name}`}>
-                  <td className="px-3 py-3 font-medium text-foreground sm:px-4">
-                    <span className="block max-w-56 truncate">{item.name}</span>
-                    <span className="mt-1 block text-xs text-foreground-muted">
-                      ID {item.item_id}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 text-right text-foreground sm:px-4">
-                    {item.quantity}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right text-foreground sm:px-4">
-                    {formatCurrency(amount(item.price))}
-                  </td>
-                  <td className="px-3 py-3 text-right text-foreground-muted sm:px-4">
-                    {amount(item.discount) > 0
-                      ? `${amount(item.discount)}%`
-                      : "—"}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-foreground sm:px-4">
-                    {formatCurrency(amount(item.subtotal) * item.quantity)}
-                  </td>
-                </tr>
-              ))}
+              {order.items?.map((item) => {
+                const lineGross = amount(item.price) * item.quantity;
+                const lineSubtotal = amount(item.subtotal) * item.quantity;
+                const lineDiscount = Math.max(0, lineGross - lineSubtotal);
+
+                return (
+                  <tr key={`${item.item_id}-${item.name}`}>
+                    <td className="px-3 py-3 font-medium text-foreground sm:px-4">
+                      <span className="block max-w-56 truncate">{item.name}</span>
+                      <span className="mt-1 block text-xs text-foreground-muted">
+                        ID {item.item_id}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-right text-foreground sm:px-4">
+                      {item.quantity}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right text-foreground sm:px-4">
+                      {formatCurrency(amount(item.price))}
+                    </td>
+                    <td className="px-3 py-3 text-right text-foreground-muted sm:px-4">
+                      <span className="block">
+                        {amount(item.discount) > 0
+                          ? `${amount(item.discount)}%`
+                          : "Sin descuento"}
+                      </span>
+                      <span className="text-xs">−{formatCurrency(lineDiscount)}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-foreground sm:px-4">
+                      {formatCurrency(lineSubtotal)}
+                    </td>
+                  </tr>
+                );
+              })}
               {!order.items?.length && (
                 <tr>
                   <td
@@ -355,25 +584,49 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
           </table>
         </div>
 
-        <dl className="ml-auto mt-4 grid w-full max-w-sm gap-2 text-sm">
+        <dl className="ml-auto mt-4 grid w-full max-w-md gap-2 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-foreground-muted">Subtotal de productos</dt>
+            <dt className="text-foreground-muted">Bruto de productos</dt>
             <dd className="font-medium text-foreground">
-              {formatCurrency(amount(order.subtotal))}
+              {formatCurrency(totals.itemsGross)}
             </dd>
           </div>
-          {order.shipment && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-foreground-muted">Descuentos de productos</dt>
+            <dd className="font-medium text-success">
+              −{formatCurrency(totals.productDiscount)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-foreground-muted">Subtotal después de descuentos</dt>
+            <dd className="font-medium text-foreground">
+              {formatCurrency(totals.subtotal)}
+            </dd>
+          </div>
+          {totals.additionalDiscount > 0 && (
             <div className="flex justify-between gap-4">
-              <dt className="text-foreground-muted">Envío (registrado aparte)</dt>
-              <dd className="font-medium text-foreground">
-                {formatCurrency(shipmentCost)}
+              <dt className="text-foreground-muted">Otros descuentos aplicados</dt>
+              <dd className="font-medium text-success">
+                −{formatCurrency(totals.additionalDiscount)}
               </dd>
             </div>
           )}
           <div className="flex justify-between gap-4 border-t border-border pt-2 text-base">
-            <dt className="font-semibold text-foreground">Total registrado</dt>
+            <dt className="font-semibold text-foreground">Total de productos</dt>
+            <dd className="font-semibold text-foreground">
+              {formatCurrency(totals.orderTotal)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-foreground-muted">Costo de envío</dt>
+            <dd className="font-medium text-foreground">
+              {formatCurrency(totals.shipmentCost)}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 border-t border-border pt-2 text-base">
+            <dt className="font-bold text-foreground">Total final de la orden</dt>
             <dd className="font-bold text-foreground">
-              {formatCurrency(amount(order.total))}
+              {formatCurrency(totals.grandTotal)}
             </dd>
           </div>
         </dl>
@@ -411,6 +664,7 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
               value={
                 order.payment?.status_detail ||
                 order.payment?.status ||
+                currentPaymentStatus ||
                 "Sin información"
               }
             />
@@ -482,8 +736,8 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
               </p>
             </div>
             <span className="rounded-full bg-surface-secondary px-3 py-1 text-xs font-medium text-foreground-muted">
-              {shipmentStatus
-                ? deliveryStatusLabels[shipmentStatus] ?? shipmentStatus
+              {currentShipmentStatus
+                ? shipmentStatusLabels[currentShipmentStatus]
                 : order.shipment
                   ? "Pendiente"
                   : "Sin envío"}
@@ -533,17 +787,6 @@ export default function OrderDetail({ order, canEdit }: OrderDetailProps) {
                       {formatCurrency(shipmentCost)}
                     </strong>
                   </div>
-                  {order.shipment.shipment_url && (
-                    <a
-                      href={order.shipment.shipment_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-surface-hover"
-                    >
-                      Seguimiento
-                      <RiExternalLinkLine size={15} aria-hidden="true" />
-                    </a>
-                  )}
                 </div>
               )}
               {shipmentError && (

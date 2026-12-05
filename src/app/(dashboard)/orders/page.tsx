@@ -1,13 +1,13 @@
 import MainContainer from "@/components/dashboard_layout/MainContainer";
-import ListOrders from "@/components/order/ListOrders";
-import OrdersHeader from "@/components/order/OrdersHeader";
+import ListOrdersTable from "@/components/order/ListOrdersTable";
+import ListOrdersHeader from "@/components/order/ListOrdersHeader";
 
 export default function OrdersPage() {
 	return (
 		<>
 			<MainContainer 
-				headerContent={<><OrdersHeader /></>}
-				mainContent={<ListOrders />}
+				headerContent={<><ListOrdersHeader /></>}
+				mainContent={<ListOrdersTable />}
 			/>
 		</>
 	)

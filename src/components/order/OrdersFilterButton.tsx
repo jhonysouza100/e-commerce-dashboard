@@ -3,8 +3,8 @@
 import { RiCloseLine, RiFilter3Line } from "@remixicon/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ORDER_STATUSES } from "./interface/order.interface";
-import { statusLabels } from "./constants/order.constants";
+import { PAYMENT_STATUSES } from "./interface/order.interface";
+import { paymentStatusLabels } from "./utils/order.utils";
 
 const FILTER_NAMES = [
   "order_id",
@@ -32,7 +32,7 @@ export default function OrdersFilterButton() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [orderId, setOrderId] = useState("");
-  const [status, setStatus] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [from, setFrom] = useState("");
@@ -85,8 +85,8 @@ export default function OrdersFilterButton() {
     }
 
     setOrderId(searchParams.get("order_id") ?? "");
-    setStatus(
-      ORDER_STATUSES.find(
+    setPaymentStatus(
+      PAYMENT_STATUSES.find(
         (option) => option === searchParams.get("status"),
       ) ?? "",
     );
@@ -101,11 +101,13 @@ export default function OrdersFilterButton() {
   const clearFilters = () => {
     const params = new URLSearchParams(searchParams.toString());
     FILTER_NAMES.forEach((name) => params.delete(name));
+    params.delete("paymentStatus");
+    params.delete("shipmentStatus");
     params.delete("q");
     params.set("page", "1");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     setOrderId("");
-    setStatus("");
+    setPaymentStatus("");
     setMinPrice("");
     setMaxPrice("");
     setFrom("");
@@ -155,9 +157,11 @@ export default function OrdersFilterButton() {
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("q");
+    params.delete("paymentStatus");
+    params.delete("shipmentStatus");
     params.set("page", "1");
     setOrDelete(params, "order_id", trimmedOrderId);
-    setOrDelete(params, "status", status);
+    setOrDelete(params, "status", paymentStatus);
     setOrDelete(params, "min_price", trimmedMinPrice);
     setOrDelete(params, "max_price", trimmedMaxPrice);
     setOrDelete(params, "from", from);
@@ -231,16 +235,16 @@ export default function OrdersFilterButton() {
             </label>
 
             <label className="grid gap-1.5 text-sm">
-              <span className="font-medium">Estado</span>
+              <span className="font-medium">Estado del pago</span>
               <select
-                value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                value={paymentStatus}
+                onChange={(event) => setPaymentStatus(event.target.value)}
                 className={inputClassName}
               >
                 <option value="">Todos</option>
-                {ORDER_STATUSES.map((option) => (
+                {PAYMENT_STATUSES.map((option) => (
                   <option key={option} value={option}>
-                    {statusLabels[option]}
+                    {paymentStatusLabels[option]}
                   </option>
                 ))}
               </select>

@@ -15,7 +15,7 @@ interface CompaniesContextState {
   clearCompanies: () => void;
 }
 
-export const useCompaniesContext = create<CompaniesContextState>((set, get) => ({
+export const useCompaniesContext = create<CompaniesContextState>((set) => ({
   companies: [],
   activeCompany: undefined,
   isLoading: false,
@@ -27,20 +27,21 @@ export const useCompaniesContext = create<CompaniesContextState>((set, get) => (
       const companies = await listAdminCompaniesRequest();
       if(!companies) return;
 
-      // Check if there's a selected company in localStorage and set it as activeCompany
       const selectedCompanyId = localStorage.getItem("activeCompanyId");
-      if (selectedCompanyId) {
-        const selectedCompany = companies.find((company) => company.id === parseInt(selectedCompanyId));
-        if (selectedCompany) {
-          set((state) => ({ ...state, activeCompany: selectedCompany }));
-        }
-      } else {
-        // If no company is selected, set the first company as activeCompany
-        set((state) => ({ ...state, activeCompany: companies[0] }));
-      }
-      set((state) => ({ ...state, companies }));
+      const selectedCompany = companies.find(
+        (company) => company.id === Number(selectedCompanyId),
+      );
+      set((state) => ({
+        ...state,
+        companies,
+        activeCompany: selectedCompany ?? companies[0],
+      }));
     } catch (error) {
-      set((state) => ({ ...state, isLoading: false, errorMessage: "Error fetching companies" }));
+      set((state) => ({
+        ...state,
+        errorMessage:
+          error instanceof Error ? error.message : "Error al obtener compañías",
+      }));
     } finally {
       set((state) => ({ ...state, isLoading: false }));
     }

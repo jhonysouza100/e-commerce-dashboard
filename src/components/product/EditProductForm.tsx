@@ -15,6 +15,7 @@ import { ProductCategoryEnum, ProductCategoryLabel } from "./enums/product-categ
 import Loading from "@/ui/Loading"
 import Message from "@/ui/Message"
 import FormLabel from "@/ui/FormLabel"
+import { useCompaniesContext } from "../company/context/useCompaniesContext"
 
 function CleanButton({ name }: { name: string; }) {
   const { updateProduct } = useProductsContext();
@@ -31,20 +32,25 @@ function CleanButton({ name }: { name: string; }) {
 
 export default function EditProductForm({ id }: { id?: number }) {
   const { product, setProduct, updateProduct, removeFileImage } = useProductsContext();
+  const {
+    activeCompany,
+    isLoading: isCompaniesLoading,
+    errorMessage: companiesError,
+  } = useCompaniesContext();
 
   // Consulta de producto via useQuery
   const { data, isLoading, isError, error } = useQuery<Product>({
-    queryKey: ['product', id],
-    queryFn: () => getProductRequest(id),
-    enabled: !!id, // Solo se ejecuta si id es proporcionado
+    queryKey: ['product', id, activeCompany?.id],
+    queryFn: () => getProductRequest(id!, activeCompany!.id),
+    enabled: Boolean(id && activeCompany),
   });
 
   // Inicializamos el store cuando llega el producto de la query
   useEffect(() => {
     if (data) {
-      // Exclude id, company_id, createdAt, modifiedAt if not needed for update
+      // Excluir campos de solo lectura devueltos por la API.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, createdAt, modifiedAt, ...filteredData } = data;
+      const { id, createdAt, updatedAt, ...filteredData } = data;
       setProduct(filteredData);
     }
     // Si no se provee id se trata como nuevo producto y se inicializa con valores por defecto
@@ -69,7 +75,17 @@ export default function EditProductForm({ id }: { id?: number }) {
     })
   }
 
-  if (isLoading) return (<Loading message="item" />)
+  if (isLoading || (id && !activeCompany && isCompaniesLoading)) {
+    return <Loading message="item" />;
+  }
+  if (id && !activeCompany) {
+    return (
+      <Message
+        message={companiesError || "No hay compañías disponibles para editar productos."}
+        variant="neutral"
+      />
+    );
+  }
   if (isError) return (<Message message={error.message} variant="danger" />)
 
   return (

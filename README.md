@@ -46,9 +46,19 @@ El layout del dashboard mantiene una envoltura fija con `left-4 right-4`, altura
 - `GoogleSessionWrapper` monta `GoogleOAuthProvider` usando `OAUTH_GOOGLE_CLIENT_ID`.
 - `QueryWrapper` crea un `QueryClient` a nivel de módulo, monta `QueryClientProvider`, `ReactQueryDevtools` cerrado inicialmente y un `<div>` contenedor.
 - `SessionInitializer` llama `verify(SESSION_COOKIE)` en un `useEffect` al cambiar `pathname`; la sesión vive en el store Zustand `useAuthContext`.
-- `useAuthContext` expone `session`, `isLoading`, `errorMessage`, `login`, `logout` y `verify`. Las peticiones reales están en `useAuthRequests.ts` y usan Axios contra `https://restful-api-v4.vercel.app/api/v1/auth`.
+- `useAuthContext` expone `session`, `isLoading`, `errorMessage`, `login`, `logout` y `verify`. Las peticiones están en `useAuthRequests.ts` y usan Axios contra la base configurada en `NEXT_PUBLIC_API_URL`.
 - `handleCookies.ts` usa `cookies()` de `next/headers` para guardar, leer y borrar `SESSION-COOKIE`. La cookie actual tiene `httpOnly: false`, `sameSite: "lax"`, duración de 24 horas y `secure` solo en producción.
 - `LogoutButton` usa una mutación de React Query, llama al logout, invalida queries y ejecuta `router.refresh()`.
+
+### Integración con el backend de referencia
+
+El backend de ejemplo es un servicio NestJS independiente del frontend y publica sus rutas bajo `/api/v1` (por ejemplo, `/api/v1/auth/login`). El frontend usa `NEXT_PUBLIC_API_URL` como URL base; si no está definida usa `http://localhost:20000/api/v1`. Configura esa variable en `.env.local` para apuntar a otra instancia.
+
+- Autenticación: `POST /auth/login` devuelve `{ token }`; `GET /auth/verify` requiere `Authorization: Bearer <token>` y devuelve el payload del administrador.
+- Empresas: `GET /companies` requiere token y devuelve las compañías del administrador. La compañía seleccionada se utiliza como tenant en las consultas administrativas.
+- Productos: `GET /products` devuelve `{ data, count }` y recibe `tenant_id` para filtrar los productos de la compañía seleccionada. Crear/actualizar envían multipart con el DTO JSON en `product`, archivos opcionales `image`/`gallery` y `tenant_id` como query parameter; eliminar también requiere `tenant_id`. Las escrituras, duplicación y activación/desactivación usan Bearer; estas dos últimas reciben `{ ids }`.
+- Órdenes: todas las rutas administrativas requieren `Authorization: Bearer <token>`. `GET /orders` requiere `tenant_id`, devuelve `{ data, count }` y admite `order_id`, paginación, rango de precio/fecha y `status` (estado de pago). `GET /orders/:id` devuelve una orden individual. El estado del pago está en `payment.order_status` (`APROBADO`, `PENDIENTE`, `ACREDITADO`, `COMPLETADO`, `CANCELADO`); los estados de envío están en `shipment.deliveryStatus`. El backend solo permite editar el método de pago por `PATCH /orders/:id/payment` y los datos de envío por `PATCH /orders/:id/shipment`; no expone rutas administrativas para cambiar manualmente los estados.
+- Los endpoints públicos de tienda (`GET /products/:slug` y creación de órdenes) usan el contexto de tenant del backend y no forman parte del flujo administrativo del dashboard.
 
 ### Navegación y responsive
 

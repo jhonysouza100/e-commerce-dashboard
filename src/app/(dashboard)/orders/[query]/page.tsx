@@ -12,6 +12,7 @@ import Message from "@/ui/Message";
 import Button from "@/ui/Button";
 import Loading from "@/ui/Loading";
 import handleGoBackRoute from "@/utils/handleGoBaackRoute";
+import { useCompaniesContext } from "@/components/company/context/useCompaniesContext";
 
 export default function OrderPage({
 	params,
@@ -21,11 +22,16 @@ export default function OrderPage({
 	const { query } = use(params);
 	const router = useRouter();
 	const { session } = useAuthContext();
+	const {
+		activeCompany,
+		isLoading: isCompaniesLoading,
+		errorMessage: companiesError,
+	} = useCompaniesContext();
 	const orderId = Number(query);
 	const orderQuery = useQuery({
-		queryKey: ["order", orderId],
+		queryKey: ["order", orderId, activeCompany?.id],
 		queryFn: () => getOrderRequest(orderId),
-		enabled: Boolean(session) && Number.isInteger(orderId) && orderId > 0,
+		enabled: Boolean(session && activeCompany) && Number.isInteger(orderId) && orderId > 0,
 	});
 	const canEdit = session?.role === "ADMIN" || session?.role === "ROOT";
 
@@ -40,6 +46,15 @@ export default function OrderPage({
 				key={orderQuery.data.updatedAt}
 				order={orderQuery.data}
 				canEdit={canEdit}
+			/>
+		);
+	} else if (session && !activeCompany && isCompaniesLoading) {
+		content = <Loading message="compañía..." />;
+	} else if (session && !activeCompany) {
+		content = (
+			<Message
+				message={companiesError || "No hay compañías disponibles para consultar órdenes."}
+				variant="neutral"
 			/>
 		);
 	}

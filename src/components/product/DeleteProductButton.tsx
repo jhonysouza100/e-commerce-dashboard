@@ -6,15 +6,20 @@ import { useProductsContext } from "./context/useProductsContext";
 import { removeProductRequest } from "./hooks/useProductsRequests";
 import Button from "@/ui/Button";
 import AlertDialog from "@/ui/AlertDialog";
+import { useCompaniesContext } from "../company/context/useCompaniesContext";
 
 function DeleteProductButton({ id, className }: { id: number | number[], className?: string }) {
   const { setSelectedRows } = useProductsContext();
+  const { activeCompany } = useCompaniesContext();
   const queryClient = useQueryClient();
   const productIds = Array.isArray(id) ? id : [id];
   const itemLabel = productIds.length === 1 ? "ítem seleccionado" : "ítems seleccionados";
 
   const deleteProductsMutation = useMutation({
-    mutationFn: removeProductRequest,
+    mutationFn: (ids: number[]) => {
+      if (!activeCompany) throw new Error("Seleccioná una compañía antes de eliminar productos");
+      return removeProductRequest(ids, activeCompany.id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
     }

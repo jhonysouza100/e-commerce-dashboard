@@ -23,8 +23,8 @@ function CreateProductHeader() {
   const queryClient = useQueryClient();
 
   const createProductMutation = useMutation({
-    mutationFn: ({ product, gallery, image }: { product: CreateProductDto, gallery: { data: File, tempUrl: string }[], image?: { data: File, tempUrl: string } }) => {
-      return createProductRequest(product, { gallery, image });
+    mutationFn: ({ product, gallery, image, companyId }: { product: CreateProductDto, gallery: { data: File, tempUrl: string }[], image?: { data: File, tempUrl: string }, companyId: number }) => {
+      return createProductRequest(product, { gallery, image }, companyId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] }); // Invalidar la consulta de productos
@@ -42,17 +42,15 @@ function CreateProductHeader() {
   }, [data]);
 
   function saveProduct() {
-    if (data) {
+    if (data && activeCompany) {
       createProductMutation.mutate({
         product: normalizeProductForm({
           ...data,
-          company_id: activeCompany?.id,
         }),
         gallery,
         image,
+        companyId: activeCompany.id,
       });
-    } else {
-      console.error("Product is null and cannot be updated.");
     }
   }
 
@@ -85,7 +83,7 @@ function CreateProductHeader() {
         >
           <Button
             onClick={saveProduct}
-            disabled={!hasChanges}
+            disabled={!hasChanges || !activeCompany || createProductMutation.isPending}
             icon={<RiCheckLine size={18} />}
             size="small"
             title="Guardar item"

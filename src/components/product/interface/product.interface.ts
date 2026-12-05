@@ -27,7 +27,6 @@ export interface Product {
   maxCount?: number;
   minCount?: number;
   isActive: boolean;
-  company_id: number;
   performance?: {
     sales: number,
     rating: number
@@ -36,13 +35,11 @@ export interface Product {
   // reviews: ReviewInterface[];
   average: number;
   createdAt: Date;
-  modifiedAt: Date;
+  updatedAt: Date;
 }
 
 export const EMPTY_INITIAL_PRODUCT = {
-  company_id: 0,
   name: "",
-  slug: "",
   alias: "",
   topic: "",
   category: ProductCategoryEnum.OTHER,

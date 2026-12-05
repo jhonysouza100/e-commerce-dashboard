@@ -1,15 +1,10 @@
 import axios from "axios";
 import { BACKEND_URL, SESSION_COOKIE } from "@/const/constants";
 import { getSessionCookie } from "@/utils/handleCookies";
-import type { ErrorResponse } from "@/utils/handleAxiosResponses";
-import type {
-  ListOrdersQuery,
-  Order,
-  OrdersResponse,
-  UpdatePaymentDto,
-  UpdateShipmentDto,
-  OrderStatus,
-} from "../interface/order.interface";
+import { handleAxiosErrorResponse, type ErrorResponse } from "@/utils/handleAxiosResponses";
+import type { Order, PaymentStatus } from "../interface/order.interface";
+import { UpdatePaymentDto, UpdateShipmentDto } from "@/components/order/dto/update-order.dto";
+import { PaginationInterface } from "@/components/ui/Pagination";
 
 const ordersRequest = axios.create({
   baseURL: `${BACKEND_URL}/orders`,
@@ -21,6 +16,23 @@ ordersRequest.interceptors.request.use(async (config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+export interface ListOrdersQuery {
+  tenant_id: number;
+  page?: number;
+  limit?: number;
+  order_id?: number;
+  status?: PaymentStatus;
+  min_price?: number;
+  max_price?: number;
+  from?: string;
+  to?: string;
+}
+
+export interface ListOrdersResponseInterface {
+  data: Order[];
+  count: PaginationInterface;
+}
 
 /**
  * Converts an unknown request error into a consistent application error.
@@ -41,9 +53,9 @@ function getRequestError(error: unknown, fallback: string): Error {
  * @returns The orders and pagination metadata returned by the API.
  * @throws An error when the request fails.
  */
-export async function listOrdersRequest(query: ListOrdersQuery): Promise<OrdersResponse> {
+export async function listOrdersRequest(query: ListOrdersQuery): Promise<ListOrdersResponseInterface> {
   try {
-    const response = await ordersRequest.get<OrdersResponse>("", { params: query });
+    const response = await ordersRequest.get<ListOrdersResponseInterface>("", { params: query });
     return response.data;
   } catch (error) {
     throw getRequestError(error, "No se pudieron obtener las órdenes");
@@ -59,11 +71,10 @@ export async function listOrdersRequest(query: ListOrdersQuery): Promise<OrdersR
  */
 export async function getOrderRequest(id: number): Promise<Order> {
   try {
-    const response = await ordersRequest.get<OrdersResponse>("", { params: { order_id: id } });
-    const order = response.data.data.at(0);
-    if (!order) throw new Error("No se encontró la orden solicitada");
-    return order;
+    const response = await ordersRequest.get<Order>(`/${id}`);
+    return response.data;
   } catch (error) {
+    handleAxiosErrorResponse(error as ErrorResponse);
     throw getRequestError(error, "No se pudo obtener la orden");
   }
 }
@@ -81,19 +92,9 @@ async function patchOrder<T>(path: string, payload: T): Promise<Order> {
     const response = await ordersRequest.patch<Order | { data: Order }>(path, payload);
     return "data" in response.data ? response.data.data : response.data;
   } catch (error) {
+    handleAxiosErrorResponse(error as ErrorResponse);
     throw getRequestError(error, "No se pudo actualizar la orden");
   }
-}
-
-/**
- * Updates the status of an order.
- *
- * @param id Identifier of the order to update.
- * @param status New status assigned to the order.
- * @returns The updated order.
- */
-export function updateOrderStatusRequest(id: number, status: OrderStatus): Promise<Order> {
-  return patchOrder(`/${id}/status`, { status });
 }
 
 /**

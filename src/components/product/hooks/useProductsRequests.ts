@@ -38,7 +38,7 @@ export interface ListProductsQuery {
   maxPrice?: number;
   isActive?: boolean;
   stock?: boolean;
-  tenant_id?: number;
+  tenant_id: number;
 }
 
 export interface ListProductsResponse {
@@ -71,10 +71,14 @@ export async function listProductsRequest(query: ListProductsQuery): Promise<Lis
  * @returns The requested product.
  * @throws An error when the request fails or the product is not found.
  */
-export async function getProductRequest(id?: number): Promise<Product> {
+export async function getProductRequest(id: number, companyId: number): Promise<Product> {
   try {
-    const response = await productRequest.get<ListProductsResponse>(`?id=${id}`);
-    return response.data.data.at(0) as Product;
+    const response = await productRequest.get<ListProductsResponse>("", {
+      params: { id, tenant_id: companyId, page: 1, limit: 1 },
+    });
+    const product = response.data.data.at(0);
+    if (!product) throw new Error("No se encontró el producto solicitado");
+    return product;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo obtener el producto");
@@ -82,33 +86,40 @@ export async function getProductRequest(id?: number): Promise<Product> {
 }
 
 /**
- * Retrieves a product by its name.
+ * Retrieves a product by its slug.
  *
- * @param name Name of the product to retrieve.
+ * @param slug Slug of the product to retrieve.
  * @returns The requested product.
  * @throws An error when the request fails.
  */
-export async function getProductByNameRequest(name: string): Promise<Product> {
+export async function getProductBySlugRequest(slug: string): Promise<Product> {
   try {
-    const response = await productRequest.get<Product>(`${name}`);
-    return response.data as Product;
+    const response = await productRequest.get<Product>(encodeURIComponent(slug));
+    return response.data;
   } catch (error) {
     throw new Error((error as ErrorResponse).response?.data.message || (error as ErrorResponse).message);
   }
 }
 
 /**
- * Retrieves the product data required to generate the sitemap.
+ * Retrieves product slugs and image metadata required to generate the sitemap.
  *
- * @returns Product names, modification dates, and gallery URLs.
+ * @returns Product slugs, image metadata, and update timestamps.
  */
-export async function getProductsSitemapByNameRequest(): Promise<{name: string, modifiedAt: string, gallery: { secure_url: string }[]}[]> {
+export async function getProductsSitemapBySlugRequest(): Promise<{
+  slug: string;
+  image: { public_id: string; secure_url: string } | null;
+  updatedAt: string;
+}[]> {
   try {
-    const response = await productRequest.get<{name: string, modifiedAt: string, gallery: { secure_url: string }[]}[]>('/name/sitemap');
+    const response = await productRequest.get<{
+      slug: string;
+      image: { public_id: string; secure_url: string } | null;
+      updatedAt: string;
+    }[]>("/slug/sitemap");
     return response.data;
   } catch (error) {
-    console.log(error);
-    return [];
+    throw new Error((error as ErrorResponse).response?.data.message || (error as ErrorResponse).message);
   }
 }
 
@@ -121,8 +132,10 @@ export async function getProductsSitemapByNameRequest(): Promise<{name: string, 
  */
 export async function getRelatedProductsRequest(category: string): Promise<Product[]> {
   try {
-    const response = await productRequest.get<ListProductsResponse>(`?category=${encodeURIComponent(category)}&status=true`);
-    return response.data.data;
+    const response = await productRequest.get<ListProductsResponse>("", {
+      params: { isActive: true, page: 1, limit: 100 },
+    });
+    return response.data.data.filter((product) => product.category === category);
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudieron obtener los productos relacionados");
@@ -142,7 +155,15 @@ interface ProductMedia {
  * @returns The API response confirming the product creation.
  * @throws An error when the request fails.
  */
-export async function createProductRequest(product: CreateProductDto, media: ProductMedia): Promise<OkResponse> {
+function getSuccessMessage(data: OkResponse | string): string {
+  return typeof data === "string" ? data : data.message;
+}
+
+export async function createProductRequest(
+  product: CreateProductDto,
+  media: ProductMedia,
+  companyId: number,
+): Promise<OkResponse> {
   try {
     const formData = new FormData();
     media.gallery
@@ -152,15 +173,12 @@ export async function createProductRequest(product: CreateProductDto, media: Pro
     // Agrega los datos del producto como una cadena JSON
     formData.append("product", JSON.stringify(product));
     
-    const response = await productRequest.post<OkResponse>('', formData, {
-      headers: {
-        // Asegúrate de establecer el tipo de contenido correcto para FormData
-        'Content-Type': 'multipart/form-data', 
-      },
+    const response = await productRequest.post<OkResponse | string>("", formData, {
+      params: { tenant_id: companyId },
     });
 
-    handleAxiosSuccessResponse(response.data.message);
-    return response.data; 
+    handleAxiosSuccessResponse(getSuccessMessage(response.data));
+    return typeof response.data === "string" ? { message: response.data } : response.data;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo crear el producto");
@@ -174,11 +192,14 @@ export async function createProductRequest(product: CreateProductDto, media: Pro
  * @returns The API response confirming the removal.
  * @throws An error when the request fails.
  */
-export async function removeProductRequest(ids: number[]): Promise<OkResponse> {
+export async function removeProductRequest(ids: number[], companyId: number): Promise<OkResponse> {
   try {
-    const response = await productRequest.delete(`/[${ids}]`);
-    handleAxiosSuccessResponse(response.data.message);
-    return response.data;
+    const response = await productRequest.delete<OkResponse | string>(
+      `/${encodeURIComponent(`[${ids.join(",")}]`)}`,
+      { params: { tenant_id: companyId } },
+    );
+    handleAxiosSuccessResponse(getSuccessMessage(response.data));
+    return typeof response.data === "string" ? { message: response.data } : response.data;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo eliminar el item");
@@ -194,9 +215,9 @@ export async function removeProductRequest(ids: number[]): Promise<OkResponse> {
  */
 export async function duplicateProductsRequest(ids: number[]): Promise<OkResponse> {
   try {
-    const response = await productRequest.post('/duplicate', { ids });
-    handleAxiosSuccessResponse(response.data.message);
-    return response.data;
+    const response = await productRequest.post<OkResponse | string>("/duplicate", { ids });
+    handleAxiosSuccessResponse(getSuccessMessage(response.data));
+    return typeof response.data === "string" ? { message: response.data } : response.data;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo duplicar el item");
@@ -212,9 +233,9 @@ export async function duplicateProductsRequest(ids: number[]): Promise<OkRespons
  */
 export async function desactiveProductRequest(ids: number[]): Promise<OkResponse> {
   try {
-    const response = await productRequest.patch('/desactive', { ids });
-    handleAxiosSuccessResponse(response.data.message);
-    return response.data;
+    const response = await productRequest.patch<OkResponse | string>("/desactive", { ids });
+    handleAxiosSuccessResponse(getSuccessMessage(response.data));
+    return typeof response.data === "string" ? { message: response.data } : response.data;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo actualizar el estado del item");
@@ -230,7 +251,12 @@ export async function desactiveProductRequest(ids: number[]): Promise<OkResponse
  * @returns The API response confirming the product update.
  * @throws An error when the request fails.
  */
-export async function updateProductRequest(id: number, product: UpdateProductDto, media: ProductMedia): Promise<OkResponse> {
+export async function updateProductRequest(
+  id: number,
+  product: UpdateProductDto,
+  media: ProductMedia,
+  companyId: number,
+): Promise<OkResponse> {
   try {
     const formData = new FormData();
     media.gallery
@@ -240,15 +266,12 @@ export async function updateProductRequest(id: number, product: UpdateProductDto
     // Agrega los datos del producto como una cadena JSON
     formData.append("product", JSON.stringify(product));
 
-    const response = await productRequest.patch<OkResponse>(`/${id}`, formData, {
-      headers: {
-        // Asegúrate de establecer el tipo de contenido correcto para FormData
-        'Content-Type': 'multipart/form-data'
-      },
+    const response = await productRequest.patch<OkResponse | string>(`/${id}`, formData, {
+      params: { tenant_id: companyId },
     });
 
-    handleAxiosSuccessResponse(response.data.message);
-    return response.data;
+    handleAxiosSuccessResponse(getSuccessMessage(response.data));
+    return typeof response.data === "string" ? { message: response.data } : response.data;
   } catch (error) {
     handleAxiosErrorResponse(error as ErrorResponse);
     throw new Error("No se pudo actualizar el item");

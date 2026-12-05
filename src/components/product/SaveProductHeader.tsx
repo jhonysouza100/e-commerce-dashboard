@@ -12,9 +12,11 @@ import AlertDialog from "../ui/AlertDialog";
 import { normalizeProductUpdate } from "./utils/normalizeProductForm";
 import { useRouter } from "next/navigation";
 import handleGoBackRoute from "@/utils/handleGoBaackRoute";
+import { useCompaniesContext } from "../company/context/useCompaniesContext";
 
 function SaveProductButton({ id }: { id: number }) {
   const { product, setProduct, gallery, image, clearMedia } = useProductsContext();
+  const { activeCompany } = useCompaniesContext();
 
   const router = useRouter();
 
@@ -22,16 +24,17 @@ function SaveProductButton({ id }: { id: number }) {
 
   // Consulta de producto via useQuery, para ternerlo memorizado en un estado inicial
   const { data, isLoading } = useQuery<Product>({
-    queryKey: ['product', id],
-    queryFn: () => getProductRequest(id),
+    queryKey: ['product', id, activeCompany?.id],
+    queryFn: () => getProductRequest(id, activeCompany!.id),
+    enabled: Boolean(activeCompany),
   });
 
   // Calculamos el producto inicial (sin campos que no se actualicen)
   const initialProduct = useMemo(() => {
     if (data) {
-      // Excluir id, tenant_id, createdAt, modifiedAt
+      // Excluir campos de solo lectura devueltos por la API.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id, createdAt, modifiedAt, ...filteredData } = data;
+      const { id, createdAt, updatedAt, ...filteredData } = data;
       return filteredData;
     }
     return null;
@@ -53,8 +56,8 @@ function SaveProductButton({ id }: { id: number }) {
   }, [product, initialProduct]);
 
   const updateProductMutation = useMutation({
-    mutationFn: ({ id, product, gallery, image }: { id: number; product: UpdateProductDto, gallery: { data: File, tempUrl: string }[], image?: { data: File, tempUrl: string } }) =>
-      updateProductRequest(id, product, { gallery, image }),
+    mutationFn: ({ id, product, gallery, image, companyId }: { id: number; product: UpdateProductDto, gallery: { data: File, tempUrl: string }[], image?: { data: File, tempUrl: string }, companyId: number }) =>
+      updateProductRequest(id, product, { gallery, image }, companyId),
     onMutate: (data) => {
       console.log("UPDATE_PRODUCT-MUTATION:", data?.product.topic)
       // Se ejecuta inmediatamente antes de que comience la mutación, es decir, antes de llamar a la API.
@@ -75,15 +78,14 @@ function SaveProductButton({ id }: { id: number }) {
   });
 
   function saveProduct() {
-    if (product && hasChanges) {
+    if (product && hasChanges && activeCompany) {
       updateProductMutation.mutate({
         id,
         product: normalizeProductUpdate(product),
         gallery,
         image,
+        companyId: activeCompany.id,
       });
-    } else {
-      console.error("Product is null and cannot be updated.");
     }
   }
 
@@ -118,7 +120,7 @@ function SaveProductButton({ id }: { id: number }) {
         >
           <Button
             onClick={saveProduct}
-            disabled={!product || !hasChanges || isLoading}
+            disabled={!product || !hasChanges || isLoading || !activeCompany || updateProductMutation.isPending}
             icon={<RiCheckLine size={18} />}
             size="small"
             title="Guardar cambios"
