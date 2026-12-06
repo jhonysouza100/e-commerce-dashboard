@@ -89,7 +89,7 @@ export function statusClass(status?: string): string {
   if (status === "PENDIENTE" || status === "pending") {
     return "bg-warning text-warning-foreground";
   }
-  return "bg-info text-info-foreground";
+  return "bg-neutral text-neutral-foreground";
 }
 
 export type OrderFilters = Omit<ListOrdersQuery, "tenant_id">;
