@@ -11,7 +11,6 @@ import { PaginationInterface } from "@/components/ui/Pagination";
 const productRequest = axios.create({
   baseURL: `${BACKEND_URL}/products`,
   headers: {
-    'Content-Type': 'application/json',
     'Accept': 'application/json',
   },
 });

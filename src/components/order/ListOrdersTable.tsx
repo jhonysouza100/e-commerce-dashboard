@@ -42,6 +42,11 @@ function getShipmentStatusLabel(order: Order): string {
       : "Sin envío";
 }
 
+function getShipmentWeight(order: Order): string {
+  const weight = order.shipment?.dimensions?.weight;
+  return weight === undefined ? "—" : `${weight} g`;
+}
+
 export default function ListOrdersTable() {
   const router = useRouter();
   const {
@@ -180,12 +185,17 @@ export default function ListOrdersTable() {
                 −{formatCurrency(totals.totalDiscount)}
               </td>
               <td className="table_row border-collapse p-2 md:p-3 text-right text-sm text-foreground">
-                {formatCurrency(totals.subtotal)}
-                <span
-                  className={`mt-1 rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(shipmentStatus)}`}
-                >
-                  {getShipmentStatusLabel(order)}
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span>{formatCurrency(totals.shipmentCost)}</span>
+                  <span className="text-xs text-foreground-muted">
+                    Peso: {getShipmentWeight(order)}
+                  </span>
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(shipmentStatus)}`}
+                  >
+                    {getShipmentStatusLabel(order)}
+                  </span>
+                </div>
               </td>
               <td className="table_row border-collapse p-2 md:p-3 text-right font-semibold text-foreground">
                 {formatCurrency(totals.grandTotal)}
