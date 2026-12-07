@@ -15,7 +15,7 @@ import DeleteProductButton from "./DeleteProductButton";
 import Loading from "@/ui/Loading";
 import Message from "@/ui/Message";
 import { useRouter } from "next/navigation";
-import { formatCompactNumber, formatCurrency } from "@/utils/handleFormatPrice";
+import { formatCompactNumber, formatCurrency } from "@/utils/handleFormatValues";
 import DesactiveProductsButton from "./DesactiveProductsButton";
 import { useProductsListQuery } from "./hooks/useProductsListQuery";
 

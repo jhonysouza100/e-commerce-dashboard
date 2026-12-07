@@ -6,7 +6,7 @@ import Loading from "@/ui/Loading";
 import Message from "@/ui/Message";
 import Avatar from "@/ui/Avatar";
 import AvatarGroupCount from "@/ui/AvatarGroupCount";
-import { formatCurrency, formatDate } from "@/utils/handleFormatPrice";
+import { formatCurrency, formatDate, formatWeight } from "@/utils/handleFormatValues";
 import type { Order } from "./interface/order.interface";
 import {
   getOrderFinancials,
@@ -44,7 +44,17 @@ function getShipmentStatusLabel(order: Order): string {
 
 function getShipmentWeight(order: Order): string {
   const weight = order.shipment?.dimensions?.weight;
-  return weight === undefined ? "—" : `${weight} g`;
+  return weight === undefined ? "—" : formatWeight(weight);
+}
+
+function getDiscount(discount: number) {
+  if (discount <= 0) return null;
+
+  return (
+    <span className="font-medium text-success-foreground">
+      OFF {formatCurrency(discount)}
+    </span>
+  );
 }
 
 export default function ListOrdersTable() {
@@ -54,7 +64,6 @@ export default function ListOrdersTable() {
     searchParams,
     activeCompany,
     isCompaniesLoading,
-    companiesError,
   } = useOrdersListQuery();
 
   const orders = listQuery.data?.data ?? [];
@@ -99,6 +108,9 @@ export default function ListOrdersTable() {
           <th scope="col" className="head_rows border-collapse px-2 py-3 text-start">
             Orden
           </th>
+          <th scope="col" className="head_rows border-collapse px-2 py-3 text-start">
+            Cliente
+          </th>
           <th scope="col" className="head_rows border-collapse px-2 py-3 text-right">
             Items
           </th>
@@ -106,16 +118,10 @@ export default function ListOrdersTable() {
             Subtotal
           </th>
           <th scope="col" className="head_rows border-collapse px-2 py-3 text-right">
-            Descuentos
-          </th>
-          <th scope="col" className="head_rows border-collapse px-2 py-3 text-right">
             Envío
           </th>
           <th scope="col" className="head_rows border-collapse px-2 py-3 text-right">
             Total
-          </th>
-          <th scope="col" className="head_rows border-collapse px-2 py-3 text-start">
-            Fecha
           </th>
         </tr>
       </thead>
@@ -147,6 +153,14 @@ export default function ListOrdersTable() {
               className="cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <td className="table_row border-collapse p-2 md:p-3">
+                <Link
+                  href={detailHref(order.id)}
+                  className="font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline"
+                >
+                  # {order.id}
+                </Link>
+              </td>
+              <td className="table_row border-collapse p-2 md:p-3 text-left text-sm text-foreground">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar
                     src={order.customer?.picture}
@@ -155,15 +169,12 @@ export default function ListOrdersTable() {
                     className="shrink-0 bg-surface-secondary text-foreground"
                   />
                   <div className="min-w-0">
-                    <Link
-                      href={detailHref(order.id)}
-                      className="font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline"
-                    >
-                      Nro. {order.id}
-                    </Link>
-                    <p className="mt-1 max-w-48 truncate text-xs text-foreground-muted">
+                    <p className="mt-1 max-w-48 truncate text-sm text-foreground">
                       {getCustomerName(order)}
                     </p>
+                    <span className="mt-1 max-w-48 truncate text-xs text-foreground-muted">
+                      {formatDate(order.createdAt)}
+                    </span>
                   </div>
                 </div>
               </td>
@@ -179,10 +190,10 @@ export default function ListOrdersTable() {
                 </span>
               </td>
               <td className="table_row border-collapse p-2 md:p-3 text-right text-sm text-foreground">
-                {formatCurrency(totals.itemsGross)}
-              </td>
-              <td className="table_row border-collapse p-2 md:p-3 text-right text-sm font-medium text-success">
-                −{formatCurrency(totals.totalDiscount)}
+                <div className="flex flex-col items-end gap-1">
+                  <span>{formatCurrency(totals.itemsGross)}</span>
+                  {getDiscount(totals.totalDiscount)}
+                </div>
               </td>
               <td className="table_row border-collapse p-2 md:p-3 text-right text-sm text-foreground">
                 <div className="flex flex-col items-end gap-1">
@@ -204,9 +215,6 @@ export default function ListOrdersTable() {
                 >
                   {getPaymentStatusLabel(order)}
                 </span>
-              </td>
-              <td className="table_row whitespace-nowrap border-collapse p-2 md:p-3 text-sm text-foreground-muted">
-                {formatDate(order.createdAt)}
               </td>
             </tr>
           );

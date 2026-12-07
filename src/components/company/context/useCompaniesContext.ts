@@ -8,6 +8,7 @@ interface CompaniesContextState {
   companies: Company[];
   activeCompany: Company | undefined;
   isLoading: boolean;
+  hasLoaded: boolean;
   setIsLoading: (isLoading: boolean) => void;
   errorMessage: string | null;
   getCompanies: () => void;
@@ -15,18 +16,21 @@ interface CompaniesContextState {
   clearCompanies: () => void;
 }
 
-export const useCompaniesContext = create<CompaniesContextState>((set) => ({
+export const useCompaniesContext = create<CompaniesContextState>((set, get) => ({
   companies: [],
   activeCompany: undefined,
   isLoading: false,
+  hasLoaded: false,
   errorMessage: null,
 
   getCompanies: async (): Promise<void> => {
+    // Se evita repetir la petición si ya está en curso; al cerrar sesión se invalida la caché
+    const state = get();
+    if (state.isLoading || state.hasLoaded) return;
+
     try {
       set((state) => ({ ...state, isLoading: true, errorMessage: null }));
       const companies = await listAdminCompaniesRequest();
-      if(!companies) return;
-
       const selectedCompanyId = localStorage.getItem("activeCompanyId");
       const selectedCompany = companies.find(
         (company) => company.id === Number(selectedCompanyId),
@@ -35,6 +39,7 @@ export const useCompaniesContext = create<CompaniesContextState>((set) => ({
         ...state,
         companies,
         activeCompany: selectedCompany ?? companies[0],
+        hasLoaded: true,
       }));
     } catch (error) {
       set((state) => ({
@@ -62,6 +67,7 @@ export const useCompaniesContext = create<CompaniesContextState>((set) => ({
   clearCompanies: () => set({
     companies: [],
     activeCompany: undefined,
+    hasLoaded: false,
     errorMessage: null,
   }),
 }));

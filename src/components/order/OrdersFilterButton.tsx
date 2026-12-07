@@ -181,10 +181,10 @@ export default function OrdersFilterButton() {
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
         onClick={toggleFilters}
-        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-background px-3 text-sm text-foreground shadow-sm ring-1 ring-border transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="inline-flex cursor-pointer items-center justify-center p-1 rounded-full"
+        title={`Filtros de órdenes${activeFiltersCount ? `, ${activeFiltersCount} activos` : ""}`}
       >
-        <span>Filtros</span>
-        <RiFilter3Line size={19} aria-hidden="true" />
+        <RiFilter3Line size={24} aria-hidden="true" />
         {activeFiltersCount > 0 && (
           <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">
             {activeFiltersCount}

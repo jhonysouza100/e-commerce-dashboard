@@ -1,7 +1,6 @@
 "use client";
 
 import { Pagination } from "@/components/ui/Pagination";
-import OrdersFilterButton from "./OrdersFilterButton";
 import { useOrdersListQuery } from "./hooks/useOrdersListQuery";
 
 export default function ListOrdersHeader() {
@@ -10,7 +9,6 @@ export default function ListOrdersHeader() {
   return (
     <div className="flex w-full items-center justify-between gap-3">
       <Pagination count={count} />
-      <OrdersFilterButton />
     </div>
   );
 }

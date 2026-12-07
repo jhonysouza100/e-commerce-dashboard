@@ -23,7 +23,7 @@ export default function AvatarGroupCount({
           src={item.src}
           alt={item.alt}
           size={size}
-          className={`relative border-2 border-background ${index === 0 ? "z-20" : "z-10"}`}
+          className={`relative bg-background border-2 border-background ${index === 0 ? "z-2" : "z-1"}`}
         />
       ))}
       {remainingCount > 0 && (

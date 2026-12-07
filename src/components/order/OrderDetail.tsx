@@ -11,7 +11,7 @@ import {
   RiUser3Line,
 } from "@remixicon/react";
 import Button from "@/ui/Button";
-import { formatCurrency, formatDate } from "@/utils/handleFormatPrice";
+import { formatCurrency, formatDate } from "@/utils/handleFormatValues";
 import {
   type Order,
   type OrderShipmentStatus,
