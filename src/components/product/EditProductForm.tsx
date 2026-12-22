@@ -158,7 +158,7 @@ export default function EditProductForm({ id }: { id?: number }) {
                   ))
                   : null}
 
-                {product?.gallery && product.gallery.length < 5 && 
+                {!product?.gallery?.length || product.gallery.length < 5 && 
                 <div className="aspect-square h-22 md:h-20">
                   <ImageUploadDropzone size="small" />
                 </div>}
